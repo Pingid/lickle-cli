@@ -1,17 +1,21 @@
 {
-  "name": "lickle-workspace",
-  "version": "0.0.1",
+  "name": "lickle-cli",
+  "version": "0.0.1-dev-1",
   "private": true,
   "description": "",
   "packageManager": "pnpm@12.30.0",
   "workspaces": [
-    "pkg/*"
+    "cli"
   ],
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "scripts": {},
+  "scripts": {
+    "test": "lick run test",
+    "build": "lick run pkg"
+  },
   "devDependencies": {
+    "@lickle/cli": "link:cli",
     "@types/bun": "^1.5.0",
     "prettier": "^3.10.3",
     "typescript": "7.1.2"
