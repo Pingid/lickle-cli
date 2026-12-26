@@ -1,2 +1,4 @@
 packages:
-  - pkg/*
+  - cli
+overrides:
+  '@lickle/cli': link:cli

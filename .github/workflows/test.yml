@@ -1,0 +1,27 @@
+name: Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - '*'
+
+jobs:
+  run_tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@v6
+      - uses: oven-sh/setup-bun@v2
+
+      - name: install
+        run: pnpm install
+      - name: typecheck
+        run: pnpm tsc -b
+      - name: install shells
+        run: sudo apt-get update && sudo apt-get install -y zsh fish
+      - name: test
+        run: pnpm test
