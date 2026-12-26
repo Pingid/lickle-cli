@@ -1,0 +1,30 @@
+{
+  "name": "@lickle/loader",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Turn .lickle files into project commands with shell hooks",
+  "keywords": [
+    "cli",
+    "task-runner",
+    "commands",
+    "bun"
+  ],
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./globals": {
+      "types": "./src/globals.d.ts"
+    }
+  },
+  "dependencies": {
+    "@lickle/cmd": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "7.1.2"
+  }
+}

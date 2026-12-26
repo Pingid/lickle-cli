@@ -1,0 +1,27 @@
+{
+  "name": "lickle-workspace",
+  "version": "0.0.1",
+  "private": true,
+  "description": "",
+  "packageManager": "pnpm@12.30.0",
+  "workspaces": [
+    "pkg/*"
+  ],
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "scripts": {},
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "prettier": "^3.10.3",
+    "typescript": "7.1.2"
+  },
+  "prettier": {
+    "semi": false,
+    "singleQuote": true,
+    "printWidth": 120,
+    "trailingComma": "all",
+    "shiftRelativeImports": true,
+    "plugins": []
+  }
+}

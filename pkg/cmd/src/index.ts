@@ -1,0 +1,5 @@
+export { createCompletionCommand, generateScript, type Shell, SHELLS } from './completion/index.ts'
+export { define as l, isCmd, isParentCmd } from './define/index.ts'
+export type { CLI } from './define/types.ts'
+export { CliError } from './parse/index.ts'
+export { execute, run, type ExecuteOptions } from './run/index.ts'
