@@ -1,0 +1,37 @@
+{
+  "name": "@lickle/cli",
+  "version": "0.0.0-dev.3",
+  "private": true,
+  "description": "Define typed CLIs from usage strings, and turn .lickle files into project commands",
+  "keywords": [
+    "cli",
+    "command-line",
+    "task-runner",
+    "args",
+    "completion",
+    "bun"
+  ],
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./sh": "./src/shell.ts",
+    "./types": {
+      "types": "./src/index.ts"
+    }
+  },
+  "bin": {
+    "lickle": "./src/lickle.ts",
+    "lick": "./src/lick.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "7.1.2"
+  }
+}

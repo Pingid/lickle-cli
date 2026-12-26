@@ -181,10 +181,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  '@lickle/cli': link:cli
+
 importers:
 
   .:
     devDependencies:
+      '@lickle/cli':
+        specifier: link:cli
+        version: link:cli
       '@types/bun':
         specifier: ^1.5.0
         version: 1.5.0
@@ -195,48 +201,7 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
 
-  pkg/cli:
-    dependencies:
-      '@lickle/cmd':
-        specifier: workspace:*
-        version: link:../cmd
-      '@lickle/loader':
-        specifier: workspace:*
-        version: link:../loader
-      '@lickle/shell':
-        specifier: workspace:*
-        version: link:../shell
-    devDependencies:
-      '@types/bun':
-        specifier: ^1.5.0
-        version: 1.5.0
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-
-  pkg/cmd:
-    devDependencies:
-      '@types/bun':
-        specifier: ^1.5.0
-        version: 1.5.0
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-
-  pkg/loader:
-    dependencies:
-      '@lickle/cmd':
-        specifier: workspace:*
-        version: link:../cmd
-    devDependencies:
-      '@types/bun':
-        specifier: ^1.5.0
-        version: 1.5.0
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-
-  pkg/shell:
+  cli:
     devDependencies:
       '@types/bun':
         specifier: ^1.5.0
