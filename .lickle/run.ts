@@ -1,6 +1,6 @@
 import { cmd } from '@lickle/cli'
 
-import { run_pkg, run_tests } from './util'
+import { pth, run_pkg, run_tests } from './util'
 
 const test = cmd(
   `# Runs tests, all of them by default
@@ -18,4 +18,20 @@ const pkg = cmd(
   (e) => run_pkg(e),
 )
 
-export const run = cmd('run', 'Workspace cli', [test, pkg])
+const bump = cmd(
+  `# bump package dev version
+   bump`,
+  async () => {
+    for (const file of ['package.json', 'cli/package.json'] as const) {
+      const pth_ = pth(file)
+      const pkg = await Bun.file(pth_).json()
+      const m = pkg.version.match(/^(.*-dev-)(\d+)$/)
+      if (!m) throw new Error(`${file}: version "${pkg.version}" doesn't match "*-dev-N" pattern`)
+      pkg.version = `${m[1]}${Number(m[2]) + 1}`
+      await Bun.write(pth_, `${JSON.stringify(pkg, null, 2)}\n`)
+      console.log(`${file}: ${m[0]} → ${pkg.version}`)
+    }
+  },
+)
+
+export const run = cmd('run', 'Workspace cli', [test, pkg, bump])

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { type CLI, completionsCmd, execute, type ExecuteOptions, cmd } from '../cmd'
 import { hookScript } from './hook.ts'
 import { init } from './init.ts'
@@ -13,6 +14,7 @@ import {
   runFile,
   sync,
   SYNC_MARKER,
+  writeGlobals,
 } from './trust.ts'
 
 export interface RunCliOptions extends ExecuteOptions {
@@ -30,8 +32,17 @@ const trustCommands = (cwd: string, state: string, out: (text: string) => void, 
     `# Print a shell hook that adds project commands to PATH
     hook
       <shell:zsh|bash|fish>  # Shell to print the hook for
-      --trust-all            # Enable the commands of every project without asking, including ones you just cloned`,
-    (a) => out(hookScript(a.shell, state, a.trustAll ? [...lickleCommand(Bun.main), SYNC_MARKER] : undefined)),
+      --trust-all            # Enable the commands of every project without asking, including ones you just cloned
+      -g,--global:file...    # Command file, or directory of them, to enable everywhere without asking. Can be repeated`,
+    async (a) => {
+      const paths = (a.global ?? []).map((file) => path.resolve(cwd, file))
+      out(
+        hookScript(a.shell, state, {
+          sync: a.trustAll ? [...lickleCommand(Bun.main), SYNC_MARKER] : undefined,
+          globals: await writeGlobals(paths, state, Bun.main, err),
+        }),
+      )
+    },
   ),
   cmd('allow # Enable the commands in .lickle, here and up to the project root, after reviewing them', async () => {
     const allowed = await allow(cwd, state, Bun.main)

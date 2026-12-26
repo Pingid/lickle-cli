@@ -15,9 +15,21 @@ const notice =
  *
  * With `--trust-all`, `sync` is the command that writes launchers. It runs when a project is first seen and when
  * files are added to or removed from its .lickle, except in projects that were denied.
+ *
+ * `globals` holds launchers in use everywhere. They come after those of any project.
+ *
+ * `sh.cd` leaves a directory in the file at LICKLE_CD, which is ours alone as it is named after our process id. It is
+ * picked up before the next prompt, ahead of other prompt hooks so that they see the new directory.
  */
 
 type Sync = readonly string[] | undefined
+
+export interface HookOptions {
+  /** Command that writes a project's launchers, for `--trust-all`. */
+  sync?: Sync
+  /** Directory with the launchers of global commands. */
+  globals?: string | undefined
+}
 
 const zshSync = (sync: Sync): string =>
   sync
@@ -32,9 +44,18 @@ const zshSync = (sync: Sync): string =>
       fi`
     : ''
 
-const zsh = (state: string, sync: Sync): string => `typeset -g _lickle_state=${quote(state)}
-typeset -ga _lickle_active=() _lickle_seen=()
+const zsh = (state: string, { sync, globals }: HookOptions): string => `typeset -g _lickle_state=${quote(state)}
+typeset -ga _lickle_active=() _lickle_seen=() _lickle_globals=(${globals ? quote(globals) : ''})
 path=("\${(@)path:#$_lickle_state/*}")
+export LICKLE_CD=$_lickle_state/.cd/$$
+[[ -e $LICKLE_CD ]] && command rm -f -- "$LICKLE_CD"
+
+_lickle_cd() {
+  [[ -e $LICKLE_CD ]] || return 0
+  local target="$(<$LICKLE_CD)"
+  command rm -f -- "$LICKLE_CD"
+  builtin cd -- "$target"
+}
 
 _lickle_hook() {
   emulate -L zsh
@@ -58,6 +79,7 @@ _lickle_hook() {
     dir=\${dir%/*}
   done
   _lickle_seen=($seen)
+  active+=($_lickle_globals)
 
   [[ "$active" == "$_lickle_active" ]] && return 0
   _lickle_active=($active)
@@ -71,6 +93,7 @@ _lickle_hook() {
 autoload -Uz add-zsh-hook
 add-zsh-hook chpwd _lickle_hook
 add-zsh-hook precmd _lickle_hook
+precmd_functions=(_lickle_cd \${precmd_functions:#_lickle_cd})
 `
 
 const bashSync = (sync: Sync): string =>
@@ -87,9 +110,10 @@ const bashSync = (sync: Sync): string =>
     : ''
 
 // Kept to bash 3.2 features, which is what macOS ships.
-const bash = (state: string, sync: Sync): string => `_lickle_state=${quote(state)}
+const bash = (state: string, { sync, globals }: HookOptions): string => `_lickle_state=${quote(state)}
 _lickle_active=
 _lickle_seen=
+_lickle_globals=${globals ? quote(`${globals}:`) : ''}
 _lickle_pwd=
 _lickle_real=
 
@@ -104,9 +128,16 @@ _lickle_remove() {
   PATH="\${rest%:}"
 }
 _lickle_remove "$_lickle_state/"
+export LICKLE_CD="$_lickle_state/.cd/$$"
+[[ -e "$LICKLE_CD" ]] && command rm -f -- "$LICKLE_CD"
 
 _lickle_hook() {
   local code=$? dir root entry file seen= active=
+  if [[ -e "$LICKLE_CD" ]]; then
+    dir="$(<"$LICKLE_CD")"
+    command rm -f -- "$LICKLE_CD"
+    builtin cd -- "$dir"
+  fi
   if [[ "$PWD" != "$_lickle_pwd" ]]; then
     _lickle_pwd="$PWD"
     _lickle_real="$(pwd -P)"
@@ -133,6 +164,7 @@ _lickle_hook() {
     dir="\${dir%/*}"
   done
   _lickle_seen="$seen"
+  active="$active$_lickle_globals"
 
   if [[ "$active" != "$_lickle_active" ]]; then
     _lickle_active="$active"
@@ -169,9 +201,10 @@ const fishSync = (sync: Sync): string =>
       end`
     : ''
 
-const fish = (state: string, sync: Sync): string => `set -g _lickle_state ${fishQuote(state)}
+const fish = (state: string, { sync, globals }: HookOptions): string => `set -g _lickle_state ${fishQuote(state)}
 set -g _lickle_active
 set -g _lickle_seen
+set -g _lickle_globals ${globals ? fishQuote(globals) : ''}
 
 function _lickle_clear
   for item in $PATH
@@ -181,6 +214,15 @@ function _lickle_clear
   end
 end
 _lickle_clear
+set -gx LICKLE_CD "$_lickle_state/.cd/$fish_pid"
+test -e "$LICKLE_CD"; and command rm -f -- "$LICKLE_CD"
+
+function _lickle_cd --on-event fish_prompt
+  test -e "$LICKLE_CD"; or return 0
+  set -l target (cat -- "$LICKLE_CD" | string collect)
+  command rm -f -- "$LICKLE_CD"
+  cd -- "$target"
+end
 
 function _lickle_hook --on-variable PWD --on-event fish_prompt
   set -l dir (pwd -P)
@@ -207,6 +249,7 @@ function _lickle_hook --on-variable PWD --on-event fish_prompt
     set dir (string replace -r '/[^/]*$' '' -- "$dir")
   end
   set -g _lickle_seen $seen
+  set -a active $_lickle_globals
 
   test "$active" = "$_lickle_active"; and return 0
   set -g _lickle_active $active
@@ -221,5 +264,5 @@ end
 `
 
 /** Shell code that adds and removes a project's commands as the working directory changes. */
-export const hookScript = (shell: Shell, state: string, sync?: readonly string[]): string =>
-  ({ zsh, bash, fish })[shell](state, sync)
+export const hookScript = (shell: Shell, state: string, options: HookOptions = {}): string =>
+  ({ zsh, bash, fish })[shell](state, options)

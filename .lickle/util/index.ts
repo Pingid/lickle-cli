@@ -7,7 +7,7 @@ import path from 'node:path'
 import { sh } from '@lickle/cli'
 
 const root = path.join(import.meta.dirname, '../../')
-const pth = (...parts: string[]) => path.join(root, ...parts)
+export const pth = (...parts: string[]) => path.join(root, ...parts)
 
 export const run_tests = (modules: string[], watch: boolean) =>
   sh.run('bun', 'test', ...(watch ? ['--watch'] : []), ...modules.map((area) => pth('cli/src', area)))

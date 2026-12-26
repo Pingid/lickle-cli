@@ -1,6 +1,6 @@
 {
   "name": "@lickle/cli",
-  "version": "0.0.1-dev-1",
+  "version": "0.0.1-dev-6",
   "private": true,
   "description": "Define typed CLIs from usage strings, and turn .lickle files into project commands",
   "author": "Dan Beaven <dm.beaven@gmail.com>",
@@ -35,8 +35,10 @@
     "lickle": "./src/lickle.ts",
     "lick": "./src/lick.ts"
   },
+  "dependencies": {
+    "@types/bun": "^1.5.0"
+  },
   "devDependencies": {
-    "@types/bun": "^1.5.0",
     "typescript": "7.1.2"
   }
 }

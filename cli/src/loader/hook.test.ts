@@ -251,6 +251,88 @@ for (const { name, bin, args, prompt } of shells) {
       expect(strict.err).toContain('has commands that are not enabled')
     })
 
+    test('--global adds files and directories everywhere, after those of a project', async () => {
+      const say = (text: string) => `export default cmd('x <what:one|two>', (a) => console.log('${text}', a.what))`
+      const scripts = path.join(root, "my 'scripts'")
+      await Bun.write(path.join(scripts, 'zone.ts'), say('one'))
+      await Bun.write(path.join(scripts, '_helper.ts'), 'throw 1')
+      await Bun.write(path.join(scripts, 'ls.ts'), say('ls'))
+      await Bun.write(path.join(root, 'zproj.ts'), say('global'))
+      await Bun.write(path.join(root, 'bad name.ts'), say('bad'))
+      await lickle(['allow'])
+
+      const globals = ["my 'scripts'", 'zproj.ts', 'gone.ts', 'bad name.ts'].map((file) => `-g "$R/${file}"`).join(' ')
+      const script = [
+        ...(name === 'zsh' ? ['autoload -Uz compinit; compinit -u -d $R/dump'] : []),
+        name === 'fish' ? `$LICKLE hook fish ${globals} | source` : `eval "$($LICKLE hook ${name} ${globals})"`,
+        `cd "$R/other"; ${refresh}`,
+        'zone one; zproj two',
+        `cd "$P"; ${prompt}`,
+        'zone two; zproj build',
+        `cd "$R/other"; ${prompt}`,
+        'zproj one',
+        `printf '%s' "export default cmd('x', () => console.log('edited'))" > "$R/zproj.ts"`,
+        'zproj',
+        {
+          zsh: 'echo $_comps[zone]',
+          bash: 'complete -p zone | grep -o _lickle_cmd_zone',
+          fish: 'complete -C "zone t"',
+        }[name]!,
+      ]
+      const { out, err } = await spawn([bin, ...args, script.join('\n')], root)
+      expect(out.trim().split('\n')).toEqual([
+        'one one',
+        'global two',
+        'one two',
+        `zproj build ${project()}`,
+        'global one',
+        'edited',
+        name === 'fish' ? 'two' : '_lickle_cmd_zone',
+      ])
+      expect(err.trim().split('\n')).toEqual([
+        `lickle: skipped ${scripts}/ls.ts, as ls is already on your PATH`,
+        `lickle: ${root}/gone.ts does not exist`,
+        `lickle: ${root}/bad name.ts cannot be used as a command, which needs a name such as deploy.ts`,
+      ])
+    })
+
+    test('sh.cd moves the shell, but only when run directly from it', async () => {
+      const go = `import { cmd, sh } from '@lickle/cli'\nexport default cmd('x <dir>', (a) => sh.cd(a.dir))`
+      await Bun.write(path.join(root, 'zgo.ts'), go)
+      const target = path.join(root, `it's "a" $HOME [dir]`)
+      await fs.mkdir(target)
+      const at = name === 'zsh' ? '_lickle_cd; _lickle_hook' : refresh
+      const { out, err } = await spawn(
+        [
+          bin,
+          ...args,
+          [
+            name === 'fish' ? '$LICKLE hook fish -g $R/zgo.ts | source' : `eval "$($LICKLE hook ${name} -g $R/zgo.ts)"`,
+            at,
+            `zgo 'it'\\''s "a" $HOME [dir]'; pwd`,
+            at,
+            'pwd',
+            at,
+            `zgo ../other; ${at}`,
+            'pwd',
+            'zgo missing',
+            `sh -c 'zgo ..; true'; ${at}`,
+            'pwd',
+            // Commands of the new directory are available straight away.
+            '$LICKLE allow >/dev/null; cd "$P"; $LICKLE allow >/dev/null; cd "$R"',
+            `zgo "$P"; ${at}`,
+            'zproj build',
+          ].join('\n'),
+        ],
+        root,
+      )
+      const other = path.join(root, 'other')
+      expect(out.trim().split('\n')).toEqual([root, target, other, other, `zproj build ${project()}`])
+      expect(err).toContain(`${other}/missing is not a directory`)
+      expect(err).toContain(`Cannot change directory to ${root}: only works when run directly`)
+      expect(await fs.readdir(path.join(root, 'state/lickle/.cd'))).toEqual([])
+    })
+
     test('uses only the closest .lickle when there is no project root', async () => {
       await Bun.write(path.join(root, '.lickle/zproj.ts'), command('outer'))
       await Bun.write(path.join(root, '.lickle/zouter.ts'), command('outer'))

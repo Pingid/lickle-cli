@@ -131,6 +131,32 @@ reset
 - Every `.lickle` from the current directory up to the one with `.git` is used, and the closest wins.
 - Commands never replace ones already on your `PATH`.
 
+### Global commands
+
+Use `--global` (`-g`) to make your own commands available everywhere, not just inside a project. Give it a file, or a
+folder of them, and repeat it for more:
+
+```sh
+eval "$(lickle hook zsh -g ~/scripts -g ~/work/deploy.ts)"
+```
+
+They need no `lickle allow`, as you chose them yourself, and edits apply straight away. Open a new shell after adding or
+removing files. A project's command wins over a global one of the same name.
+
+### Changing directory
+
+A program cannot normally move the shell that runs it. With the hook, `sh.cd` can:
+
+```ts
+// ~/scripts/proj.ts
+import { cmd, sh } from '@lickle/cli'
+
+export default cmd('proj <name> # Go to a project', (a) => sh.cd(`${process.env.HOME}/code/${a.name}`))
+```
+
+The shell moves when it next shows a prompt, so in `proj api && ls` the `ls` still runs in the old directory. It throws
+if the command was not run directly from your shell, such as by a script or in CI.
+
 ### Without the hook
 
 Use `lick` in CI, scripts, or if you prefer not to change your shell. It needs no approval, as you name the command to run:

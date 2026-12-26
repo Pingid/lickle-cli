@@ -85,13 +85,18 @@ export const hashProject = async (project: string): Promise<string> => {
 export const isCommandFile = (file: string): boolean =>
   file.endsWith('.ts') && file !== 'index.ts' && COMMAND_NAME.test(file.slice(0, -3))
 
-export const commandFiles = async (project: string): Promise<{ name: string; file: string }[]> => {
-  const root = path.join(project, '.lickle')
-  return (await fs.readdir(root))
-    .filter(isCommandFile)
-    .map((file) => ({ name: file.slice(0, -3), file: path.join(root, file) }))
-    .sort((a, b) => (a.name < b.name ? -1 : 1))
+interface CommandFile {
+  name: string
+  file: string
 }
+
+const commandFilesIn = async (dir: string): Promise<CommandFile[]> =>
+  (await fs.readdir(dir))
+    .filter(isCommandFile)
+    .map((file) => ({ name: file.slice(0, -3), file: path.join(dir, file) }))
+    .sort((a, b) => (a.name < b.name ? -1 : 1))
+
+export const commandFiles = (project: string): Promise<CommandFile[]> => commandFilesIn(path.join(project, '.lickle'))
 
 /** Run lickle itself. The empty config stops a project's bunfig.toml from preloading code. */
 export const lickleCommand = (entry: string): string[] => ['bun', '--config=/dev/null', entry]
@@ -143,18 +148,37 @@ const moveInto = async (from: string, to: string, keepExisting: () => Promise<bo
   }
 }
 
+/** The PATH without our own entries. Commands on it are never replaced. */
+const pathWithout = (state: string): string =>
+  (process.env['PATH'] ?? '')
+    .split(':')
+    .filter((dir) => !dir.startsWith(`${state}/`))
+    .join(':')
+
+/** The files that make up a command in a record, by relative path: its launcher and a completion script per shell. */
+const recordFiles = (name: string, command: readonly string[]): [file: string, content: string][] => [
+  [path.join('bin', name), `#!/bin/sh\nexec ${command.map(shellQuote).join(' ')} "$@"\n`],
+  ...SHELLS.map((shell): [string, string] => [
+    path.join(shell, name),
+    generateScript(shell, { name, commands: [] }, { id: `lickle_cmd_${name}` }),
+  ]),
+]
+
+const writeRecordFiles = async (record: string, files: readonly [file: string, content: string][]): Promise<void> => {
+  for (const dir of ['bin', ...SHELLS]) await fs.mkdir(path.join(record, dir), { recursive: true, mode: 0o700 })
+  for (const [file, content] of files)
+    await fs.writeFile(path.join(record, file), content, { mode: file.startsWith('bin/') ? 0o755 : 0o644 })
+}
+
 /** Write a project's launchers. They check its files against the current ones, unless told to trust everything. */
 const writeRecord = async (project: string, state: string, entry: string, trustAll = false): Promise<Allowed> => {
   const target = recordDir(trustAll ? trustAllState(state) : state, project)
   // Built aside and moved into place, as several shells may do this at once.
   const record = `${target}.${process.pid}`
-  const otherPaths = (process.env['PATH'] ?? '')
-    .split(':')
-    .filter((dir) => !dir.startsWith(`${state}/`))
-    .join(':')
+  const otherPaths = pathWithout(state)
 
   await fs.rm(record, { recursive: true, force: true })
-  for (const dir of ['bin', ...SHELLS]) await fs.mkdir(path.join(record, dir), { recursive: true, mode: 0o700 })
+  await writeRecordFiles(record, [])
   // Hashed before listing, so a file added in between is refused rather than silently approved.
   if (!trustAll) await fs.writeFile(path.join(record, 'hash'), await hashProject(project))
 
@@ -166,18 +190,56 @@ const writeRecord = async (project: string, state: string, entry: string, trustA
       continue
     }
     const command = [...lickleCommand(entry), ...(trustAll ? [RUN_MARKER, file] : [EXEC_MARKER, state, file])]
-      .map(shellQuote)
-      .join(' ')
-    await fs.writeFile(path.join(record, 'bin', name), `#!/bin/sh\nexec ${command} "$@"\n`, { mode: 0o755 })
-    for (const shell of SHELLS) {
-      const script = generateScript(shell, { name, commands: [] }, { id: `lickle_cmd_${name}` })
-      await fs.writeFile(path.join(record, shell, name), script)
-    }
+    await writeRecordFiles(record, recordFiles(name, command))
     added.push(name)
   }
 
   await moveInto(record, target, async () => trustAll && (await isCurrent(target, project)))
   return { project, added, skipped }
+}
+
+/**
+ * Write launchers for files that are commands everywhere, given by path or as a directory of them. They run without
+ * approval, as whoever set up the hook chose them. Never runs any of their code. Problems are only reported, so that
+ * one bad path does not cost a shell its hook. Returns the record for the hook to use, if there are any commands.
+ */
+export const writeGlobals = async (
+  paths: readonly string[],
+  state: string,
+  entry: string,
+  warn: (text: string) => void,
+): Promise<string | undefined> => {
+  const otherPaths = pathWithout(state)
+  const found = new Map<string, string>()
+  for (const target of paths) {
+    if (!(await exists(target))) {
+      warn(`lickle: ${target} does not exist`)
+      continue
+    }
+    const isDir = await isDirectory(target)
+    if (!isDir && !isCommandFile(path.basename(target))) {
+      warn(`lickle: ${target} cannot be used as a command, which needs a name such as deploy.ts`)
+      continue
+    }
+    const files = isDir ? await commandFilesIn(target) : [{ name: path.basename(target, '.ts'), file: target }]
+    for (const { name, file } of files) {
+      if (found.has(name)) warn(`lickle: skipped ${file}, as ${found.get(name)} has the same name`)
+      else if (Bun.which(name, { PATH: otherPaths }))
+        warn(`lickle: skipped ${file}, as ${name} is already on your PATH`)
+      else found.set(name, file)
+    }
+  }
+  if (found.size === 0) return undefined
+
+  const files = [...found].flatMap(([name, file]) => recordFiles(name, [...lickleCommand(entry), RUN_MARKER, file]))
+  // Named after its content, so shells with different commands do not affect each other and most have nothing to write.
+  const id = createHash('sha256').update(JSON.stringify(files)).digest('hex').slice(0, 16)
+  const target = path.join(state, '.global', id)
+  if (await isDirectory(target)) return target
+  const record = `${target}.${process.pid}`
+  await writeRecordFiles(record, files)
+  await moveInto(record, target, () => isDirectory(target))
+  return target
 }
 
 /** Update a project's launchers for `--trust-all` hooks. Never runs any of its code. */
