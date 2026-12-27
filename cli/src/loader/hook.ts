@@ -18,7 +18,7 @@ const notice =
  *
  * `globals` holds launchers in use everywhere. They come after those of any project.
  *
- * `sh.cd` leaves a directory in the file at LICKLE_CD, which is ours alone as it is named after our process id. It is
+ * `cd` leaves a directory in the file at LICKLE_CD, which is ours alone as it is named after our process id. It is
  * picked up before the next prompt, ahead of other prompt hooks so that they see the new directory.
  */
 

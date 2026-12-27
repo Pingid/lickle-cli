@@ -1,3 +1,3 @@
-export * as paths from './paths/index.ts'
-export * as sh from './shell/index.ts'
+export * as util from './util/index.ts'
+export { cd } from './loader/cd.ts'
 export * from './cmd/index.ts'

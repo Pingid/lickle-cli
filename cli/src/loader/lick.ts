@@ -1,6 +1,6 @@
+import { commandFiles, defaultState, findProjects, isApproved, runFile, type RunFileOptions } from './trust.ts'
 import { MARKER } from '../cmd/completion/callback.ts'
 import { loadFileCommands } from './load.ts'
-import { commandFiles, defaultState, findProjects, isApproved, runFile, type RunFileOptions } from './trust.ts'
 
 export interface RunLickOptions extends RunFileOptions {
   /** Where approvals are kept. Defaults to `$XDG_STATE_HOME/lickle`. */

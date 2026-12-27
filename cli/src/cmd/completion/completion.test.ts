@@ -1,4 +1,7 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { define as cmd } from '../define/index.ts'
 import type { CLI } from '../define/types.ts'
 import { buildTable, generateScript, resolve, runCallback, site } from './index.ts'
@@ -137,5 +140,80 @@ describe('generateScript syntax checks', () => {
         expect(exitCode).toBe(0)
       })
     }
+  }
+})
+
+describe('suggestion order in real shells', () => {
+  /** Press Tab in an interactive shell and return the suggestions in the order they are listed. */
+  const press = async (shell: string, args: string[], setup: string, line: string): Promise<string[]> => {
+    let out = ''
+    const terminal = new Bun.Terminal({ cols: 100, rows: 40, data: (_, chunk) => (out += Buffer.from(chunk)) })
+    const env = { ...process.env, TERM: 'dumb', PS1: '> ', HISTFILE: '' }
+    const proc = Bun.spawn([shell, ...args], { terminal, env })
+    const until = async (text: string) => {
+      for (let i = 0; i < 300 && !out.includes(text); i++) await Bun.sleep(10)
+    }
+    terminal.write(`${setup}; echo rea''dy\r`)
+    await until('ready')
+    await Bun.sleep(50)
+    out = ''
+    terminal.write(`${line}\t\t`)
+    await until('zlast')
+    await Bun.sleep(50)
+    proc.kill('SIGKILL')
+    await proc.exited
+    terminal.close()
+    const words = ['prod', 'dev', 'all', 'zlast']
+    return words.filter((word) => out.includes(word)).sort((a, b) => out.indexOf(a) - out.indexOf(b))
+  }
+
+  const dirs: string[] = []
+  afterAll(() => Promise.all(dirs.map((dir) => fs.rm(dir, { recursive: true, force: true }))))
+
+  const canKeepOrder = (shell: string): boolean =>
+    Bun.spawnSync([shell, '-c', '(( BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404 ))']).exitCode === 0
+
+  for (const isStatic of [false, true]) {
+    const kind = isStatic ? 'static' : 'dynamic'
+    const write = async (shell: 'bash' | 'zsh' | 'fish') => {
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lickle-order-'))
+      dirs.push(dir)
+      const app = path.join(dir, 'app.ts')
+      // `dev` has a description and the others do not, which must not affect the order either.
+      await Bun.write(
+        app,
+        `import { cmd, run } from ${JSON.stringify(path.resolve(import.meta.dir, '../index.ts'))}
+        const noop = () => {}
+        const app = cmd('zapp', '', [cmd('prod', noop), cmd('dev # Local', noop), cmd('all', noop), cmd('zlast', noop)])
+        if (process.argv[2] === 'script') cmd.completions(app, '${shell}', {
+          name: 'zapp', static: ${isStatic}, invoke: [process.execPath, import.meta.path],
+        })
+        else run(app)`,
+      )
+      const script = path.join(dir, 'script')
+      await Bun.write(script, Bun.spawnSync([process.execPath, app, 'script']).stdout)
+      return { dir, script }
+    }
+    const expected = ['prod', 'dev', 'all', 'zlast']
+
+    const zsh = Bun.which('zsh')
+    test.skipIf(!zsh)(`zsh (${kind})`, async () => {
+      const { dir, script } = await write('zsh')
+      const setup = `autoload -Uz compinit; compinit -u -d ${dir}/dump; source ${script}`
+      expect(await press(zsh!, ['-f', '-i'], setup, 'zapp ')).toEqual(expected)
+    })
+
+    const bash = Bun.which('bash')
+    test.skipIf(!bash || !canKeepOrder(bash))(`bash (${kind})`, async () => {
+      const { script } = await write('bash')
+      expect(await press(bash!, ['--norc', '--noprofile', '-i'], `source ${script}`, 'zapp ')).toEqual(expected)
+    })
+
+    const fish = Bun.which('fish')
+    test.skipIf(!fish)(`fish (${kind})`, async () => {
+      const { script } = await write('fish')
+      const { stdout } = Bun.spawnSync([fish!, '--no-config', '-c', `source ${script}; complete -C 'zapp '`])
+      expect(stdout.toString()).toBe('prod\ndev\tLocal\nall\nzlast\n')
+    })
   }
 })

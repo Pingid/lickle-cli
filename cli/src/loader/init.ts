@@ -14,7 +14,7 @@ const template = (name: string, dtspath: string): string =>
     `const people = cmd.complete(() => ['Ada', 'Grace', 'Linus'])`,
     '',
     '// Comments in the usage string become the --help text, and the arguments are typed from it.',
-    `// To run other programs, import { sh } as well: await sh.run('git', 'status')`,
+    `// To run other programs, import { task } from '@lickle/cli/util': await task.run('git', 'status')`,
     'export default cmd(',
     '  `',
     '  # Greet someone',

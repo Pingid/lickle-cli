@@ -6,6 +6,7 @@ import { key, names, quote, slug, specs, takes } from './util.ts'
  * Generates a bash 3.2-compatible completion script (macOS `/bin/bash`).
  * Dynamic mode (default) always queries `__complete` so `.lickle/*.ts` commands
  * in the current directory stay fresh. `--static` emits a baked table instead.
+ * Values keep their order from bash 4.4, while older versions always sort. File names are left sorted.
  */
 export const bash = (entries: TableEntry[], options: ScriptOptions): string => {
   const { name, id = name, invoke } = options
@@ -51,6 +52,7 @@ export const bash = (entries: TableEntry[], options: ScriptOptions): string => {
       `    COMPREPLY=( $(compgen -f -- "$cur") )`,
       `  elif (( \${#out[@]} )); then`,
       `    COMPREPLY=( $(compgen -W "\${out[*]}" -- "$cur") )`,
+      `    compopt -o nosort 2>/dev/null`,
       `  fi`,
       ``,
       `  # Strip the prefix readline leaves on the line (up to the last '=' or ':').`,
@@ -170,6 +172,7 @@ const staticDriver = (fn: string): string => `${fn}() {
     COMPREPLY=( $(compgen -f -- "$cur") )
   elif [[ -n "\${spec// /}" ]]; then
     COMPREPLY=( $(compgen -W "$spec" -- "$cur") )
+    compopt -o nosort 2>/dev/null
   fi
 
   if (( \${#COMPREPLY[@]} == 1 )) && [[ "\${COMPREPLY[0]}" == */ ]]; then

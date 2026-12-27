@@ -78,16 +78,17 @@ describe('allow & deny', () => {
       expect((await lickle(['init', name], cwd)).err).toContain('cannot be used as a command name')
   })
 
-  test("commands and helpers import lickle's own cmd and sh, even over an installed copy", async () => {
+  test("commands and helpers import lickle's own cmd and task, even over an installed copy", async () => {
     const installed = path.join(project(), 'node_modules/@lickle/cli')
-    await Bun.write(path.join(project(), '.lickle/_shared.ts'), `export { sh } from '@lickle/cli'`)
+    await Bun.write(path.join(project(), '.lickle/_shared.ts'), `export { task } from '@lickle/cli/util'`)
     await Bun.write(
       path.join(project(), '.lickle/zproj.ts'),
-      `import { cmd, sh, type CLI } from '@lickle/cli'
-      import { sh as shared } from './_shared.ts'
+      `import { cmd, type CLI } from '@lickle/cli'
+      import { task } from '@lickle/cli/util'
+      import { task as shared } from './_shared.ts'
       const tag = cmd.complete(() => ['latest'])
       export const main: CLI.Any = cmd(\`main <t:\${tag}>\`, async (a) => {
-        await sh.all(sh.run('echo', a.t, String(sh === shared && cmd === globalThis.cmd)))
+        await task.all(task.run('echo', a.t, String(task === shared && cmd === globalThis.cmd)))
       })`,
     )
     await lickle(['allow'])
@@ -95,7 +96,10 @@ describe('allow & deny', () => {
     expect(await spawn([launcher, 'v1'], project())).toEqual({ out: 'v1 true\n', err: '', code: 0 })
     expect((await spawn([launcher, '__complete', '--', ''], project())).out).toContain('latest')
 
-    await Bun.write(path.join(installed, 'package.json'), '{"name":"@lickle/cli","exports":"./index.ts"}')
+    await Bun.write(
+      path.join(installed, 'package.json'),
+      '{"name":"@lickle/cli","exports":{".":"./index.ts","./util":"./index.ts"}}',
+    )
     await Bun.write(path.join(installed, 'index.ts'), `throw new Error('installed copy')`)
     expect(await spawn([launcher, 'v1'], project())).toEqual({ out: 'v1 true\n', err: '', code: 0 })
   })
@@ -296,8 +300,8 @@ for (const { name, bin, args, prompt } of shells) {
       ])
     })
 
-    test('sh.cd moves the shell, but only when run directly from it', async () => {
-      const go = `import { cmd, sh } from '@lickle/cli'\nexport default cmd('x <dir>', (a) => sh.cd(a.dir))`
+    test('cd moves the shell, but only when run directly from it', async () => {
+      const go = `import { cmd, cd } from '@lickle/cli'\nexport default cmd('x <dir>', (a) => cd(a.dir))`
       await Bun.write(path.join(root, 'zgo.ts'), go)
       const target = path.join(root, `it's "a" $HOME [dir]`)
       await fs.mkdir(target)

@@ -4,13 +4,13 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
-import { sh } from '@lickle/cli'
+import { task } from '@lickle/cli/util'
 
 const root = path.join(import.meta.dirname, '../../')
 export const pth = (...parts: string[]) => path.join(root, ...parts)
 
 export const run_tests = (modules: string[], watch: boolean) =>
-  sh.run('bun', 'test', ...(watch ? ['--watch'] : []), ...modules.map((area) => pth('cli/src', area)))
+  task.run('bun', 'test', ...(watch ? ['--watch'] : []), ...modules.map((area) => pth('cli/src', area)))
 
 export const run_pkg = async (e: { dir: string }) => {
   const dir = path.resolve(root, e.dir)
@@ -23,8 +23,8 @@ export const run_pkg = async (e: { dir: string }) => {
 
   const [code, types] = await Promise.all([
     // Split, so that the entry points share one `cmd`. Completers made with one copy are unknown to another.
-    Bun.build({ entrypoints: ['index', 'shell', 'lickle', 'lick'].map(src), target: 'bun', splitting: true }),
-    Bun.build({ entrypoints: ['index', 'shell'].map(src), target: 'bun', dts: true }),
+    Bun.build({ entrypoints: ['index', 'util/index', 'lickle', 'lick'].map(src), target: 'bun', splitting: true }),
+    Bun.build({ entrypoints: ['index', 'util/index'].map(src), target: 'bun', dts: true }),
   ])
   const files = new Map<string, Blob>([
     ['t.d.ts', Bun.file(src('t.d'))],
@@ -40,7 +40,12 @@ export const run_pkg = async (e: { dir: string }) => {
     ...manifest,
     // Listed one by one, so that files left over from an earlier build are not published.
     files: [...files.keys()].sort(),
-    exports: { '.': entry('index'), './sh': entry('shell'), './types': { types: './index.d.ts' } },
+    exports: {
+      '.': entry('index'),
+      './types': { types: './index.d.ts' },
+      './util': entry('util/index'),
+      './util/types': { types: './util/index.d.ts' },
+    },
     bin: { lickle: './lickle.js', lick: './lick.js' },
   }
   await Bun.write(target, `${JSON.stringify(published, null, 2)}\n`)

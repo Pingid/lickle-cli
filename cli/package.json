@@ -1,6 +1,6 @@
 {
   "name": "@lickle/cli",
-  "version": "0.0.1-dev-6",
+  "version": "0.0.1-dev-8",
   "private": true,
   "description": "Define typed CLIs from usage strings, and turn .lickle files into project commands",
   "author": "Dan Beaven <dm.beaven@gmail.com>",
@@ -26,9 +26,12 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./sh": "./src/shell.ts",
     "./types": {
       "types": "./src/index.ts"
+    },
+    "./util": "./src/util/index.ts",
+    "./util/types": {
+      "types": "./src/util/index.ts"
     }
   },
   "bin": {

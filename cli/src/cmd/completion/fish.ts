@@ -44,7 +44,7 @@ export const fish = (entries: TableEntry[], options: ScriptOptions): string => {
       `  end`,
       `end`,
       ``,
-      `complete -c ${escape(name)} -f -a '(${fn}_complete)'`,
+      `complete -c ${escape(name)} -k -f -a '(${fn}_complete)'`,
       ``,
     ].join('\n')
   }
@@ -60,7 +60,7 @@ export const fish = (entries: TableEntry[], options: ScriptOptions): string => {
     ``,
     staticDriver(fn),
     ``,
-    `complete -c ${escape(name)} -f -a '(${fn}_complete)'`,
+    `complete -c ${escape(name)} -k -f -a '(${fn}_complete)'`,
     ``,
   ].join('\n')
 }
@@ -99,17 +99,8 @@ const items = (fn: string, entries: TableEntry[]): string => {
 }
 
 const print = (list: CLI.CompleteItem[]): string => {
-  const described = list.filter((item) => item.description)
-  const plain = list.filter((item) => !item.description)
-  const lines: string[] = []
-  const args = (values: string[]): string => values.map(escape).join(' ')
-
-  if (described.length > 0) {
-    lines.push(`      printf '%s\\t%s\\n' ${args(described.flatMap((i) => [i.value, i.description ?? '']))}`)
-  }
-  if (plain.length > 0) lines.push(`      printf '%s\\n' ${args(plain.map((item) => item.value))}`)
-
-  return lines.join('\n')
+  const lines = list.map(({ value, description }) => escape(description ? `${value}\t${description}` : value))
+  return `      printf '%s\\n' ${lines.join(' ')}`
 }
 
 const staticDriver = (fn: string): string => `function ${fn}_values -a path -a key -a cur

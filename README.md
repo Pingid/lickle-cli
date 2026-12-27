@@ -55,17 +55,19 @@ run(
 
 ### Tab completion
 
-Choices, files and options complete on their own. Use `cmd.complete` for anything else:
+Choices, files and options complete on their own. Use `cmd.complete` for anything else. Suggestions keep the order you
+give them in, except in bash before 4.4:
 
 ```ts
-import { cmd, run, sh } from '@lickle/cli'
+import { type CLI, cmd, run } from '@lickle/cli'
+import { task } from '@lickle/cli/util'
 
 const branches = cmd.complete(async () =>
-  (await sh.text(sh.run('git', 'branch', '--format=%(refname:short)'))).split('\n'),
+  (await task.text(task.run('git', 'branch', '--format=%(refname:short)'))).split('\n'),
 )
 
-const app = cmd('app', 'My app', [
-  cmd(`checkout <branch:${branches}>`, (a) => sh.run('git', 'checkout', a.branch)),
+const app: CLI.Any = cmd('app', 'My app', [
+  cmd(`checkout <branch:${branches}>`, (a) => task.run('git', 'checkout', a.branch)),
   cmd(`completions <shell:fish|zsh|bash>`, (a) => cmd.completions(app, a.shell)), // or just completionsCmd(() => app)
 ])
 
@@ -108,9 +110,10 @@ The command is named after the file. Export one command to make it the program, 
 
 ```ts
 // .lickle/db.ts
-import { cmd, sh } from '@lickle/cli'
+import { cmd } from '@lickle/cli'
+import { task } from '@lickle/cli/util'
 
-export const migrate = cmd('migrate # Apply migrations', () => sh.run('bun', 'migrate.ts'))
+export const migrate = cmd('migrate # Apply migrations', () => task.run('bun', 'migrate.ts'))
 export const reset = cmd(
   `
   # Start again
@@ -145,13 +148,13 @@ removing files. A project's command wins over a global one of the same name.
 
 ### Changing directory
 
-A program cannot normally move the shell that runs it. With the hook, `sh.cd` can:
+A program cannot normally move the shell that runs it. With the hook, `cd` can:
 
 ```ts
 // ~/scripts/proj.ts
-import { cmd, sh } from '@lickle/cli'
+import { cd, cmd } from '@lickle/cli'
 
-export default cmd('proj <name> # Go to a project', (a) => sh.cd(`${process.env.HOME}/code/${a.name}`))
+export default cmd('proj <name> # Go to a project', (a) => cd(`${process.env.HOME}/code/${a.name}`))
 ```
 
 The shell moves when it next shows a prompt, so in `proj api && ls` the `ls` still runs in the old directory. It throws
@@ -185,32 +188,45 @@ Use a string in place of a handler to run it with `sh`. Arguments are quoted for
 const count = cmd('count <file:file>', 'wc -l < {{file}}')
 ```
 
-## Running programs
+## Utilities
+
+`@lickle/cli/util` holds optional helpers that do not depend on the rest of the package.
+
+### Running programs
 
 ```ts
-import { sh } from '@lickle/cli'
+import { task } from '@lickle/cli/util'
 
-await sh.run('bun', 'install') // no shell, so nothing to escape
-await sh.all(sh.run('bun', 'test'), sh.run('bun', 'lint')) // in parallel, one failure stops the rest
-await sh.seq(sh.run('bun', 'run', 'build'), sh.run('ls', 'dist')) // in order, stopping at a failure
-await sh.retry(3, sh.run('curl', '-f', 'https://example.com'))
+await task.run('bun', 'install') // no shell, so nothing to escape
+await task.all(task.run('bun', 'test'), task.run('bun', 'lint')) // in parallel, one failure stops the rest
+await task.seq(task.run('bun', 'run', 'build'), task.run('ls', 'dist')) // in order, stopping at a failure
+await task.retry(3, task.run('curl', '-f', 'https://example.com'))
 
-const branch = await sh.text(sh.run('git', 'branch', '--show-current'))
+const branch = await task.text(task.run('git', 'branch', '--show-current'))
 ```
 
 Tasks start when awaited, so they can be passed around and combined freely:
 
 ```ts
-const checks = sh.all(sh.run('bun', 'test'), sh.run('bun', 'lint'))
-await sh.seq(checks, sh.run('git', 'push'))
+const checks = task.all(task.run('bun', 'test'), task.run('bun', 'lint'))
+await task.seq(checks, task.run('git', 'push'))
 ```
 
-Colours are kept, even in parallel. A non-zero exit throws an `sh.ExitError` with a `code`.
+Colours are kept, even in parallel. A non-zero exit throws a `task.ExitError` with a `code`.
 
 ```ts
 // Change the directory, environment, or add a timeout
-await sh.run('bun', 'test').with({ cwd: 'api', env: { CI: '1' }, signal: AbortSignal.timeout(60_000) })
+await task.run('bun', 'test').with({ cwd: 'api', env: { CI: '1' }, signal: AbortSignal.timeout(60_000) })
 
 // Run in the background, stopped when it goes out of scope
-await using server = sh.run('bun', 'dev').spawn()
+await using server = task.run('bun', 'dev').spawn()
+```
+
+### Paths and formatting
+
+```ts
+import { format, paths } from '@lickle/cli/util'
+
+paths.cache_dir('my-app') // also config_dir, following each platform's conventions
+format.timeAgo(Date.now() - 300_000) // 5 minutes ago
 ```

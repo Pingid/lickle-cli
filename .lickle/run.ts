@@ -5,7 +5,7 @@ import { pth, run_pkg, run_tests } from './util'
 const test = cmd(
   `# Runs tests, all of them by default
 
-   test [area:cmd|loader|shell...]
+   test [area:cmd|loader|util...]
       -w,--watch   # Start watch process`,
   (e) => run_tests(e.area ?? [''], e.watch),
 )

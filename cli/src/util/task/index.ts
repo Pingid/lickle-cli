@@ -1,4 +1,3 @@
-export { cd } from './cd.ts'
 export { all, retry, seq, text } from './combine.ts'
 export type { Output, Stream } from './output.ts'
 export { ExitError, run } from './run.ts'

@@ -6,6 +6,7 @@ import { key, quote, slug, specs, takes } from './util.ts'
  * Generates a zsh completion script with aligned description arrays.
  * Dynamic mode (default) always queries `__complete` so `.lickle/*.ts` commands
  * in the current directory stay fresh. `--static` emits a baked table instead.
+ * Values go in a `-V` group, which zsh does not sort.
  */
 export const zsh = (entries: TableEntry[], options: ScriptOptions): string => {
   const { name, id = name, invoke } = options
@@ -45,8 +46,8 @@ export const zsh = (entries: TableEntry[], options: ScriptOptions): string => {
       `      dirv=("\${outv[i]}" $dirv); dird=("\${outd[i]}" $dird)`,
       `      outv[i]=(); outd[i]=()`,
       `    done`,
-      `    (( \${#dirv} )) && compadd -Q -S '' -d dird -a dirv`,
-      `    (( \${#outv} )) && compadd -Q -d outd -a outv`,
+      `    (( \${#dirv} )) && compadd -V values -Q -S '' -d dird -a dirv`,
+      `    (( \${#outv} )) && compadd -V values -Q -d outd -a outv`,
       `  else`,
       `    _default`,
       `  fi`,
@@ -172,8 +173,8 @@ const staticDriver = (fn: string): string => `${fn}() {
       dirv=("\${outv[i]}" $dirv); dird=("\${outd[i]}" $dird)
       outv[i]=(); outd[i]=()
     done
-    (( \${#dirv} )) && compadd -Q -S '' -d dird -a dirv
-    (( \${#outv} )) && compadd -Q -d outd -a outv
+    (( \${#dirv} )) && compadd -V values -Q -S '' -d dird -a dirv
+    (( \${#outv} )) && compadd -V values -Q -d outd -a outv
   else
     _default
   fi

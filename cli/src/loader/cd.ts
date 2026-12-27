@@ -4,7 +4,7 @@ import { CliError } from '../cmd/parse/index.ts'
 
 /**
  * Change the directory of the shell that ran this command, once the command ends. Needs `lickle hook` in that shell,
- * and throws when the command was not run directly from its prompt, such as by a script. Does not affect `sh.run`.
+ * and throws when the command was not run directly from its prompt, such as by a script. Does not affect `task.run`.
  */
 export const cd = (dir: string): void => {
   const target = path.resolve(dir)
