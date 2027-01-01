@@ -1,4 +1,4 @@
-import { type CLI, isCmd, cmd } from '../cmd'
+import { type CLI, isCmd, cmd } from '../cmd/index.ts'
 import { pathToFileURL } from 'node:url'
 
 /** Modules that command files can import without installing them, by name. Each is loaded when first used. */

@@ -2,4 +2,4 @@
 import { runLick } from './loader/index.ts'
 import { modules } from './modules.ts'
 
-process.exit(await runLick(process.argv.slice(2), { modules }))
+runLick(process.argv.slice(2), { modules }).then((exitCode) => process.exit(exitCode))

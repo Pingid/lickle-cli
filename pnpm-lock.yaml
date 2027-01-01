@@ -181,32 +181,17 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  '@lickle/cli': link:cli
-
 importers:
 
   .:
-    devDependencies:
-      '@lickle/cli':
-        specifier: link:cli
-        version: link:cli
-      '@types/bun':
-        specifier: ^1.5.0
-        version: 1.5.0
-      prettier:
-        specifier: ^3.10.3
-        version: 3.10.3
-      typescript:
-        specifier: 7.1.2
-        version: 7.1.2
-
-  cli:
     dependencies:
       '@types/bun':
         specifier: ^1.5.0
         version: 1.5.0
     devDependencies:
+      prettier:
+        specifier: ^3.10.3
+        version: 3.10.3
       typescript:
         specifier: 7.1.2
         version: 7.1.2

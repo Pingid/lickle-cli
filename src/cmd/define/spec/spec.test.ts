@@ -71,8 +71,8 @@ describe('usage string specs', () => {
 
   test('keeps ":", "=" and "..." inside defaults', () => {
     const { args } = parseSpec('get [url=http://x?a=b...] --sep=-a,--b')
-    expect(args.url).toEqual({ type: 'text', default: 'http://x?a=b...' })
-    expect(args.sep).toEqual({ type: 'text', default: '-a,--b' })
+    expect(args['url']).toEqual({ type: 'text', default: 'http://x?a=b...' })
+    expect(args['sep']).toEqual({ type: 'text', default: '-a,--b' })
   })
 
   test('works through runCli, help and completion', async () => {
@@ -124,9 +124,9 @@ describe('usage string specs', () => {
     )
     expect(build).toMatchObject({ name: 'build', description: 'Build project', positional: ['mode', 'files'] })
     expect(Object.keys(build.args)).toEqual(['mode', 'files', 'tag', 'also', 'port', 'color', 'dryRun'])
-    expect(build.args.tag).toMatchObject({ default: 'latest', short: 't', help: 'Release tag, e.g. #dev' })
-    expect(build.args.color?.default).toBe('#fff')
-    expect(build.args.dryRun?.help).toBe('Dry run')
+    expect(build.args['tag']).toMatchObject({ default: 'latest', short: 't', help: 'Release tag, e.g. #dev' })
+    expect(build.args['color']?.default).toBe('#fff')
+    expect(build.args['dryRun']?.help).toBe('Dry run')
 
     const root = { name: 'lickle', commands: [build] }
     for (const words of [
@@ -169,7 +169,7 @@ describe('usage string specs', () => {
   test('comments on the command line describe its only argument, or the command', () => {
     const projects = cmd.complete(['a', 'b'])
     const one = cmd(`goto [project:${projects}] # Project`, (a) => typed<Equal<typeof a, { project?: string }>>())
-    expect(one.args.project).toMatchObject({ type: 'text', complete: ['a', 'b'], help: 'Project' })
+    expect(one.args['project']).toMatchObject({ type: 'text', complete: ['a', 'b'], help: 'Project' })
     typed<Equal<CLI.SpecArgs<'x <a:strng>'>, { a: never }>>()
     expect(cmd('status # Show status', () => {}).description).toBe('Show status')
   })

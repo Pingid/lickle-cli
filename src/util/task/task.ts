@@ -51,7 +51,8 @@ const report = (code: number): void => {
   // After a failure, tasks that never got to run are expected.
   if (!warn || code !== 0) return
   for (const { label, stack } of unused.values()) {
-    const at = stack.split('\n').find((line) => line.trim().startsWith('at ') && !line.includes(import.meta.dir))
+    /** @ts-ignore */
+    const at = stack.split('\n').find((line) => line.trim().startsWith('at ') && !line.includes(import.meta?.dir))
     console.error(`warning: task never ran: ${label} (missing await?)${at ? `\n  ${at.trim()}` : ''}`)
   }
 }

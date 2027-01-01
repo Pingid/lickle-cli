@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { type CLI, completionsCmd, execute, type ExecuteOptions, cmd } from '../cmd'
+import { type CLI, completionsCmd, execute, type ExecuteOptions, cmd } from '../cmd/index.ts'
 import { hookScript } from './hook.ts'
 import { init } from './init.ts'
 import type { Modules } from './load.ts'

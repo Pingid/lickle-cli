@@ -1,23 +1,66 @@
 {
-  "name": "lickle-cli",
-  "version": "0.0.1-dev-8",
-  "private": true,
-  "description": "",
-  "packageManager": "pnpm@12.30.0",
-  "workspaces": [
-    "cli"
+  "name": "@lickle/cli",
+  "version": "0.0.1-dev-9",
+  "description": "Define typed CLIs from usage strings, and turn .lickle files into project commands",
+  "author": "Dan Beaven <dm.beaven@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pingid/lickle-cli.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "cli",
+    "command-line",
+    "task-runner",
+    "args",
+    "completion",
+    "bun"
   ],
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "files": [
+    "dist",
+    "src",
+    "t.d.ts",
+    "!**/*.test.ts"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/index.d.ts"
+    },
+    "./util": {
+      "types": "./dist/util/index.d.ts",
+      "default": "./dist/util/index.js"
+    },
+    "./util/types": {
+      "types": "./dist/util/index.d.ts"
+    }
+  },
+  "bin": {
+    "lickle": "dist/lickle.js",
+    "lick": "dist/lick.js"
+  },
+  "packageManager": "pnpm@12.30.0",
   "scripts": {
-    "test": "lick run test",
-    "build": "lick run pkg",
-    "bump": "lick run bump"
+    "test": "bun src/lick.ts run test",
+    "typecheck": "tsc --noEmit",
+    "build": "bun src/lick.ts run pkg",
+    "bump": "bun src/lick.ts run bump",
+    "prepack": "bun src/lick.ts run pkg"
+  },
+  "dependencies": {
+    "@types/bun": "^1.5.0"
   },
   "devDependencies": {
-    "@lickle/cli": "link:cli",
-    "@types/bun": "^1.5.0",
     "prettier": "^3.10.3",
     "typescript": "7.1.2"
   },

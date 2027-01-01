@@ -1,4 +1,4 @@
-import { type CLI, CliError, execute, type ExecuteOptions, generateScript, cmd, SHELLS } from '../cmd'
+import { type CLI, CliError, execute, type ExecuteOptions, generateScript, cmd, SHELLS } from '../cmd/index.ts'
 import { createHash } from 'node:crypto'
 import type { Dirent } from 'node:fs'
 import fs from 'node:fs/promises'

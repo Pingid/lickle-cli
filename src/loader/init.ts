@@ -1,4 +1,4 @@
-import { type CLI, CliError, cmd } from '../cmd'
+import { type CLI, CliError, cmd } from '../cmd/index.ts'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 

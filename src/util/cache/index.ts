@@ -1,4 +1,4 @@
-import { cache_dir } from '../paths'
+import { cache_dir } from '../paths/index.ts'
 import path from 'node:path'
 
 export const mem = <T>(cb: () => Promise<T>) => {
